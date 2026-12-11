@@ -1,4 +1,4 @@
-
+from flask import Flask
 import os
 import time
 import threading
@@ -96,6 +96,20 @@ def monitor():
             time.sleep(1)
 
         time.sleep(60)
+        app = Flask(__name__)
+
+@app.route("/")
+def home():
+    return "RASED BOT is running!"
+
+def run_bot():
+    bot.infinity_polling()
 
 threading.Thread(target=monitor, daemon=True).start()
-bot.infinity_polling()
+threading.Thread(target=run_bot, daemon=True).start()
+
+app.run(
+    host="0.0.0.0",
+    port=int(os.environ.get("PORT", 10000))
+)
+

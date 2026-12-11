@@ -14,7 +14,12 @@ accounts = [
 ]
 
 status_file = Path("status.json")
-old = json.loads(status_file.read_text()) if status_file.exists() else {}
+
+try:
+    old = json.loads(status_file.read_text()) if status_file.exists() else {}
+except (json.JSONDecodeError, OSError):
+    old = {}
+
 new = {}
 
 def notify(message):
@@ -29,18 +34,39 @@ for username in accounts:
     try:
         response = requests.get(
             f"https://www.instagram.com/{username}/",
-            headers={"User-Agent": "Mozilla/5.0"},
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Accept-Language": "en-US,en;q=0.9"
+            },
             timeout=20
         )
 
         page = response.text.lower()
 
-        if response.status_code == 404 or "sorry, this page isn't available" in page:
-            current = "inactive"
-        elif response.status_code == 200 and f'"username":"{username.lower()}"' in page:
+        print("-------------------------")
+        print("Username:", username)
+        print("HTTP Status:", response.status_code)
+        print("Final URL:", response.url)
+        print("Page length:", len(response.text))
+
+        if response.status_code in (403, 429):
+            current = "unknown"
+            print("Reason: Instagram blocked or limited the request")
+
+        elif response.status_code == 404:
+            current = "unknown"
+            print("Reason: 404 response; account status not confirmed")
+
+        elif (
+            response.status_code == 200
+            and f'"username":"{username.lower()}"' in page
+        ):
             current = "active"
+            print("Reason: Username found in page")
+
         else:
             current = "unknown"
+            print("Reason: Could not confirm account status")
 
         previous = old.get(username)
 
@@ -48,12 +74,12 @@ for username in accounts:
             notify(f"🔔 راصد: احتمال رجوع حساب @{username}!")
 
         new[username] = current
-        print(f"@{username}: {current}")
+        print("Result:", current)
 
     except requests.RequestException as error:
         new[username] = "unknown"
-        print(f"@{username}: تعذر الفحص - {error}")
+        print("Request error:", str(error))
 
 status_file.write_text(json.dumps(new, indent=2))
-
- 
+print("-------------------------")
+print("Monitoring check completed.")

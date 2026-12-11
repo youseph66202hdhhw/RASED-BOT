@@ -1,16 +1,17 @@
 
 import os
-import requests
 import json
+import requests
 from pathlib import Path
+from urllib.parse import urlparse
 
 TOKEN = os.environ["BOT_TOKEN"].strip()
 CHAT_ID = os.environ["CHAT_ID"].strip()
 
 accounts = [
-    x.strip().lstrip("@")
-    for x in Path("accounts.txt").read_text().splitlines()
-    if x.strip()
+    line.strip().lstrip("@")
+    for line in Path("accounts.txt").read_text().splitlines()
+    if line.strip()
 ]
 
 status_file = Path("status.json")
@@ -31,6 +32,8 @@ def notify(message):
     response.raise_for_status()
 
 for username in accounts:
+    current = "UNKNOWN"
+
     try:
         response = requests.get(
             f"https://www.instagram.com/{username}/",
@@ -38,48 +41,43 @@ for username in accounts:
                 "User-Agent": "Mozilla/5.0",
                 "Accept-Language": "en-US,en;q=0.9"
             },
+            allow_redirects=True,
             timeout=20
         )
 
+        final_path = urlparse(response.url).path.lower()
         page = response.text.lower()
 
-        print("-------------------------")
-        print("Username:", username)
-        print("HTTP Status:", response.status_code)
-        print("Final URL:", response.url)
-        print("Page length:", len(response.text))
+        login_redirect = (
+            "/accounts/login" in final_path
+            or "/login" in final_path
+        )
 
-        if response.status_code in (403, 429):
-            current = "unknown"
-            print("Reason: Instagram blocked or limited the request")
+        username_found = (
+            f'"username":"{username.lower()}"' in page
+        )
 
-        elif response.status_code == 404:
-            current = "unknown"
-            print("Reason: 404 response; account status not confirmed")
-
-        elif (
-            response.status_code == 200
-            and f'"username":"{username.lower()}"' in page
-        ):
-            current = "active"
-            print("Reason: Username found in page")
+        if response.status_code == 200 and not login_redirect and username_found:
+            current = "EXISTS"
 
         else:
-            current = "unknown"
-            print("Reason: Could not confirm account status")
+            current = "UNKNOWN"
+
+        print(f"@{username}: {current}")
+        print("HTTP:", response.status_code)
+        print("URL:", response.url)
 
         previous = old.get(username)
 
-        if previous == "inactive" and current == "active":
-            notify(f"🔔 راصد: احتمال رجوع حساب @{username}!")
-
-        new[username] = current
-        print("Result:", current)
+        if current == "EXISTS" and previous != "EXISTS":
+            notify(f"🟢 راصد: ظهر دليل على وجود الحساب @{username}")
 
     except requests.RequestException as error:
-        new[username] = "unknown"
-        print("Request error:", str(error))
+        current = "UNKNOWN"
+        print(f"@{username}: UNKNOWN - {error}")
+
+    new[username] = current
 
 status_file.write_text(json.dumps(new, indent=2))
-print("-------------------------")
-print("Monitoring check completed.")
+
+print("Monitoring completed.")

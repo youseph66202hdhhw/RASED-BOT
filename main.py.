@@ -1,0 +1,26 @@
+import os
+import requests
+import time
+import telebot
+from threading import Thread
+
+TOKEN = os.getenv("BOT_TOKEN")
+bot = telebot.TeleBot(TOKEN)
+
+accounts = set()
+
+@bot.message_handler(commands=['start'])
+def start(message):
+    bot.reply_to(message, "هلا بيك بـ RASED 🔍\n/add username لإضافة حساب للمراقبة")
+
+@bot.message_handler(commands=['add'])
+def add(message):
+    parts = message.text.split()
+    if len(parts) < 2:
+        bot.reply_to(message, "اكتب: /add username")
+        return
+    username = parts[1].replace("@", "")
+    accounts.add(username)
+    bot.reply_to(message, f"تمت إضافة @{username} للمراقبة كل دقيقة.")
+
+bot.infinity_polling()

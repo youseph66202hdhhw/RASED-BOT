@@ -4,8 +4,8 @@ import requests
 import json
 from pathlib import Path
 
-TOKEN = os.environ["BOT_TOKEN"]
-CHAT_ID = os.environ["CHAT_ID"]
+TOKEN = os.environ["BOT_TOKEN"].strip()
+CHAT_ID = os.environ["CHAT_ID"].strip()
 
 accounts = [
     x.strip().lstrip("@")
@@ -17,12 +17,13 @@ status_file = Path("status.json")
 old = json.loads(status_file.read_text()) if status_file.exists() else {}
 new = {}
 
-def notify(text):
-    requests.post(
+def notify(message):
+    response = requests.post(
         f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-        data={"chat_id": CHAT_ID, "text": text},
+        data={"chat_id": CHAT_ID, "text": message},
         timeout=20
-    ).raise_for_status()
+    )
+    response.raise_for_status()
 
 for username in accounts:
     try:
@@ -47,8 +48,12 @@ for username in accounts:
             notify(f"🔔 راصد: احتمال رجوع حساب @{username}!")
 
         new[username] = current
+        print(f"@{username}: {current}")
 
-    except requests.RequestException:
-        new[username] = old.get(username, "unknown")
+    except requests.RequestException as error:
+        new[username] = "unknown"
+        print(f"@{username}: تعذر الفحص - {error}")
 
 status_file.write_text(json.dumps(new, indent=2))
+
+ 

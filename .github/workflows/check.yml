@@ -25,6 +25,13 @@ jobs:
       - name: Install requirements
         run: pip install requests
 
+      - name: Test Telegram notification
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          python -c "import os,requests; r=requests.post('https://api.telegram.org/bot'+os.environ['BOT_TOKEN']+'/sendMessage', data={'chat_id':os.environ['CHAT_ID'],'text':'RASED TEST: البوت يعمل بنجاح 🔍'}); print(r.status_code); r.raise_for_status()"
+
       - name: Check Instagram accounts
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
